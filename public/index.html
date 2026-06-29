@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MINES, TOWER & COIN CASINO (WITHDRAW SYSTEM)</title>
+    <style>
+        body { font-family: sans-serif; background: #0f172a; color: #fff; margin: 0; padding: 20px; text-align: center; }
+        .auth-container { background: #1e293b; max-width: 350px; margin: 80px auto; padding: 30px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.6); }
+        .auth-container h2 { margin-top: 0; color: #3b82f6; }
+        .auth-input { width: 90%; padding: 10px; margin: 8px 0; border-radius: 5px; border: none; background: #0f172a; color: #fff; text-align: center; font-size: 15px; }
+        .auth-btn-group { display: flex; gap: 10px; margin-top: 15px; justify-content: center; }
+        #gameWrapper { display: none; }
+        .balance-box { background: #1e293b; max-width: 500px; margin: 0 auto 15px auto; padding: 15px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .balance-box h2 { margin: 5px 0; color: #eab308; }
+        .tabs { display: flex; justify-content: center; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; font-weight: bold; cursor: pointer; border: none; background: #334155; color: #fff; border-radius: 5px; transition: 0.2s; }
+        .tab-btn.active { background: #3b82f6; }
+        .game-panel { display: none; background: #1e293b; max-width: 500px; margin: 0 auto; padding: 20px; border-radius: 10px; box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .game-panel.active { display: block; }
+        .mines-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 20px auto; max-width: 300px; }
+        .mines-btn { aspect-ratio: 1; background: #475569; border: none; border-radius: 5px; font-size: 20px; cursor: pointer; color: #fff; font-weight: bold; }
+        .mines-btn:disabled { cursor: not-allowed; }
+        .mines-btn.diamond { background: #10b981; }
+        .mines-btn.mine { background: #ef4444; }
+        .tower-container { display: flex; flex-direction: column-reverse; gap: 8px; margin: 20px auto; max-width: 380px; }
+        .tower-row { display: flex; gap: 8px; padding: 5px; background: #334155; border-radius: 5px; }
+        .tower-row.active { border: 2px solid #3b82f6; background: #1e293b; }
+        .tower-tile { flex: 1; height: 45px; background: #475569; border: none; border-radius: 3px; color: white; font-weight: bold; cursor: pointer; font-size: 18px; }
+        .tower-tile.safe { background: #10b981; }
+        .tower-tile.bomb { background: #ef4444; }
+        .coin-visual { width: 100px; height: 100px; background: #eab308; border-radius: 50%; margin: 20px auto; display: flex; align-items: center; justify-content: center; font-size: 35px; font-weight: bold; color: #000; border: 4px solid #f59e0b; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .coin-btn { background: #475569; color: white; border: none; padding: 12px 25px; margin: 10px; font-weight: bold; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        .coin-btn.selected { background: #3b82f6; border: 2px solid #fff; }
+        input, select, button.action-btn { padding: 10px; font-size: 16px; margin: 10px 5px; border-radius: 5px; border: none; background: #334155; color: white; }
+        input.game-input { background: #0f172a; width: 100px; text-align: center; }
+        button.action-btn { background: #2563eb; color: #fff; font-weight: bold; cursor: pointer; }
+        button.action-btn:hover { background: #1d4ed8; }
+        button.cashout-btn { background: #eab308; color: #000; }
+        #statusLog { font-weight: bold; color: #f59e0b; min-height: 25px; margin-top: 10px; font-size: 18px; }
+        #userWelcome { color: #a7f3d0; font-size: 16px; margin-bottom: 5px; }
+    </style>
+    <script src="/socket.io/socket.io.js"></script>
+</head>
+<body>
+
+    <div id="authBox" class="auth-container">
+        <h2>CASINO LOGIN</h2>
+        <input type="text" id="authUsername" class="auth-input" placeholder="Username" autocomplete="off">
+        <input type="password" id="authPassword" class="auth-input" placeholder="Password">
+        <div class="auth-btn-group">
+            <button class="action-btn" onclick="submitLogin()" style="background: #2563eb; width: 100px;">Masuk</button>
+            <button class="action-btn" onclick="submitRegister()" style="background: #10b981; width: 100px;">Daftar</button>
+        </div>
+    </div>
+
+    <div id="gameWrapper">
+        <h1>💎 ID CASINO: MULTI-GAMES 💎</h1>
+        <div class="balance-box">
+            <div id="userWelcome">Selamat datang, <span id="displayUser">-</span>!</div>
+            <h2 id="balanceText">Saldo Anda: - DL</h2>
+            <button class="action-btn" onclick="playerRequestWithdraw()" style="background: #ef4444; padding: 6px 15px; font-size: 14px; margin-top: 5px;">💸 Tarik Saldo (Withdraw)</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('mines')">💣 Mines</button>
+            <button class="tab-btn" onclick="switchTab('tower')">🏢 Tower Climber</button>
+            <button class="tab-btn" onclick="switchTab('coin')">🪙 Coin Flip</button>
+        </div>
+
+        <div id="minesPanel" class="game-panel active">
+            <h3>MINES GAME</h3>
+            <input type="number" id="minesBet" class="game-input" value="10">
+            <label>Jumlah Bom (1-10):</label>
+            <input type="number" id="minesBombs" min="1" max="10" value="3" style="width: 60px; background: #0f172a; color: white;">
+            <br>
+            <button class="action-btn" id="startMinesBtn" onclick="startMines()">Mulai Game</button>
+            <button class="action-btn cashout-btn" id="minesCashoutBtn" onclick="minesCashout()" disabled>Cashout</button>
+            <div class="mines-grid" id="minesGrid"></div>
+        </div>
+
+        <div id="towerPanel" class="game-panel">
+            <h3>TOWER CLIMBER</h3>
+            <input type="number" id="towerBet" class="game-input" value="10">
+            <select id="towerDifficulty">
+                <option value="ez">EASY (4 Kotak)</option>
+                <option value="medium" selected>MEDIUM (3 Kotak)</option>
+            </select>
+            <br>
+            <button class="action-btn" id="startTowerBtn" onclick="startTower()">Mulai Manjat</button>
+            <button class="action-btn cashout-btn" id="towerTowerCashoutBtn" onclick="towerCashout()" disabled>Cashout</button>
+            <div class="tower-container" id="towerContainer"></div>
+        </div>
+
+        <div id="coinPanel" class="game-panel">
+            <h3>COIN FLIP</h3>
+            <input type="number" id="coinBet" class="game-input" value="10">
+            <br>
+            <button class="coin-btn selected" id="btnAngka" onclick="selectCoin('angka')">🔢 ANGKA</button>
+            <button class="coin-btn" id="btnGambar" onclick="selectCoin('gambar')">🖼️ GAMBAR</button>
+            <div class="coin-visual" id="coinDisplay">🪙</div>
+            <button class="action-btn" style="background:#10b981; width:80%;" id="flipBtn" onclick="playCoinFlip()">Lempar Koin!</button>
+        </div>
+
+        <div id="statusLog">Silakan pasang taruhan Anda!</div>
+    </div>
+
+    <script>
+        const socket = io();
+        let currentTab = 'mines', currentFloor = 0, globalTilesCount = 3, selectedCoinSide = 'angka';
+
+        socket.on('forceUpdateBalance', (data) => {
+            if(document.getElementById('displayUser').innerText === data.username) {
+                document.getElementById('balanceText').innerText = `Saldo Anda: ${data.newBalance} DL`;
+            }
+        });
+
+        function submitRegister() {
+            socket.emit('register', { username: document.getElementById('authUsername').value.trim(), password: document.getElementById('authPassword').value.trim() });
+        }
+        function submitLogin() {
+            socket.emit('login', { username: document.getElementById('authUsername').value.trim(), password: document.getElementById('authPassword').value.trim() });
+        }
+
+        socket.on('authError', (msg) => alert(msg));
+        socket.on('authSuccess', (data) => alert(data.msg));
+        socket.on('loginSuccess', (data) => {
+            document.getElementById('authBox').style.display = 'none';
+            document.getElementById('gameWrapper').style.display = 'block';
+            document.getElementById('displayUser').innerText = data.username;
+            document.getElementById('balanceText').innerText = `Saldo Anda: ${data.balance} DL`;
+        });
+        socket.on('updateBalance', (bal) => { document.getElementById('balanceText').innerText = `Saldo Anda: ${bal} DL`; });
+        socket.on('errorMsg', (msg) => alert(msg));
+
+        function switchTab(tab) {
+            currentTab = tab;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.game-panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(tab + 'Panel').classList.add('active');
+            document.getElementById('statusLog').innerText = "Silakan pasang taruhan Anda!";
+        }
+
+        function playerRequestWithdraw() {
+            let currentLoggedUser = document.getElementById('displayUser').innerText;
+            let amount = parseInt(prompt("Masukkan jumlah DL yang ingin ditarik (Withdraw):"));
+            if (isNaN(amount) || amount <= 0) return alert("Jumlah withdraw tidak valid!");
+
+            let worldName = prompt("Masukkan Nama World Growtopia (Name World) untuk drop:");
+            if (!worldName || worldName.trim() === "") return alert("Nama World tidak boleh kosong!");
+
+            socket.emit('playerWithdrawRequest', { username: currentLoggedUser, amount: amount, worldName: worldName.trim() });
+        }
+        socket.on('withdrawResponse', (data) => alert(data.msg));
+
+        // MINES
+        function startMines() { socket.emit('startMines', { bet: parseInt(document.getElementById('minesBet').value), bombCount: parseInt(document.getElementById('minesBombs').value) }); }
+        socket.on('minesStarted', () => {
+            document.getElementById('statusLog').innerText = "Game Dimulai! Klik kotak hati-hati.";
+            document.getElementById('startMinesBtn').disabled = true; document.getElementById('minesCashoutBtn').disabled = false;
+            const grid = document.getElementById('minesGrid'); grid.innerHTML = '';
+            for(let i=0; i<25; i++) {
+                let btn = document.createElement('button'); btn.className = 'mines-btn';
+                btn.onclick = () => socket.emit('revealMinesIndex', i); grid.appendChild(btn);
+            }
+        });
+        socket.on('minesSuccess', (data) => {
+            let btn = document.getElementById('minesGrid').children[data.index]; btn.className = 'mines-btn diamond'; btn.innerText = '💎';
+            document.getElementById('minesCashoutBtn').innerText = `Cashout (${data.multiplier}x) +${data.profit} DL`;
+        });
+        socket.on('minesGameOver', (data) => {
+            document.getElementById('startMinesBtn').disabled = false; document.getElementById('minesCashoutBtn').disabled = true;
+            const gridButtons = document.getElementById('minesGrid').children;
+            if(gridButtons.length > 0) {
+                for(let i=0; i<25; i++) {
+                    gridButtons[i].disabled = true;
+                    if(data.board[i] === 'mine') { gridButtons[i].className = 'mines-btn mine'; gridButtons[i].innerText = '💣'; }
+                    else if (!gridButtons[i].classList.contains('diamond')) { gridButtons[i].innerText = '💎'; }
+                }
+            }
+            document.getElementById('statusLog').innerText = data.won ? `🎉 Selamat! Kamu Cashout sebesar ${data.winAmount} DL!` : `💥 BOOM! Kamu terkena bom!`;
+        });
+        function minesCashout() { socket.emit('minesCashout'); }
+
+        // TOWER
+        function startTower() { socket.emit('startTower', { bet: parseInt(document.getElementById('towerBet').value), difficulty: document.getElementById('towerDifficulty').value }); }
+        socket.on('towerStarted', (data) => {
+            currentFloor = 0; globalTilesCount = data.tilesCount;
+            document.getElementById('startTowerBtn').disabled = true; document.getElementById('towerTowerCashoutBtn').disabled = false;
+            const container = document.getElementById('towerContainer'); container.innerHTML = '';
+            for (let r = 0; r < 5; r++) {
+                let rowDiv = document.createElement('div'); rowDiv.className = `tower-row ${r === 0 ? 'active' : ''}`;
+                for (let t = 0; t < data.tilesCount; t++) {
+                    let tile = document.createElement('button'); tile.className = 'tower-tile'; tile.innerText = '?';
+                    if (r !== 0) tile.disabled = true;
+                    tile.onclick = () => socket.emit('chooseTowerTile', { tileIdx: t }); rowDiv.appendChild(tile);
+                }
+                container.appendChild(rowDiv);
+            }
+        });
+        socket.on('towerNextFloor', (data) => {
+            const rows = document.getElementById('towerContainer').children;
+            for(let t=0; t<globalTilesCount; t++) rows[currentFloor].children[t].disabled = true;
+            rows[currentFloor].children[data.successTile].className = 'tower-tile safe';
+            rows[currentFloor].children[data.successTile].innerText = '💎'; 
+            rows[currentFloor].classList.remove('active');
+            currentFloor = data.nextFloor; rows[currentFloor].classList.add('active');
+            for(let t=0; t<globalTilesCount; t++) rows[currentFloor].children[t].disabled = false;
+            document.getElementById('towerTowerCashoutBtn').innerText = `Cashout (${data.multiplier}x)`;
+        });
+        socket.on('towerGameOver', (data) => {
+            document.getElementById('startTowerBtn').disabled = false; document.getElementById('towerTowerCashoutBtn').disabled = true;
+            const rows = document.getElementById('towerContainer').children;
+            if(rows.length > 0) {
+                for(let r=0; r<5; r++) {
+                    rows[r].classList.remove('active');
+                    for(let t=0; t<globalTilesCount; t++) {
+                        rows[r].children[t].disabled = true;
+                        if(data.config[r][t] === 'bomb') { rows[r].children[t].className = 'tower-tile bomb'; rows[r].children[t].innerText = '💣'; }
+                    }
+                }
+            }
+            document.getElementById('statusLog').innerText = data.won ? `👑 Puncak Menara! Menang ${data.winAmount} DL!` : `⚡ ZONK! Game Over!`;
+        });
+        function towerCashout() { socket.emit('towerCashout'); }
+
+        // COIN FLIP
+        function selectCoin(side) {
+            selectedCoinSide = side;
+            document.getElementById('btnAngka').classList.remove('selected'); document.getElementById('btnGambar').classList.remove('selected');
+            if(side === 'angka') document.getElementById('btnAngka').classList.add('selected');
+            else document.getElementById('btnGambar').classList.add('selected');
+        }
+        function playCoinFlip() {
+            document.getElementById('flipBtn').disabled = true; document.getElementById('coinDisplay').innerText = "🌀"; 
+            setTimeout(() => { socket.emit('playCoinFlip', { bet: parseInt(document.getElementById('coinBet').value), choice: selectedCoinSide }); }, 800); 
+        }
+        socket.on('coinFlipResult', (data) => {
+            document.getElementById('flipBtn').disabled = false;
+            document.getElementById('coinDisplay').innerText = data.result === 'angka' ? "🔢" : "🖼️";
+            document.getElementById('statusLog').innerText = data.won ? `🎉 Menang +${data.winAmount} DL!` : `❌ ZONK! Salah tebak.`;
+        });
+    </script>
+</body>
+</html>

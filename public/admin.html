@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>⚡ PANEL ADMIN CASINO ULTRA LUXURY ⚡</title>
+    <script src="/socket.io/socket.io.js"></script>
+    <style>
+        :root {
+            --bg-dark: #0a0a0c;
+            --panel-bg: #141419;
+            --neon-gold: #ffb703;
+            --neon-blue: #00b4d8;
+            --text-light: #e2e8f0;
+            --danger: #ef233c;
+            --success: #38b000;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            margin: 0;
+            padding: 20px;
+        }
+
+        h1, h2, h3 {
+            color: var(--neon-gold);
+            text-shadow: 0 0 10px rgba(255, 183, 3, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .grid-layout {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .grid-layout { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background-color: var(--panel-bg);
+            border: 1px solid #2d2d37;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+        }
+
+        #login-panel {
+            max-width: 400px;
+            margin: 100px auto;
+            text-align: center;
+        }
+
+        input, select, button {
+            padding: 12px;
+            border-radius: 6px;
+            border: 1px solid #3a3a4a;
+            background-color: #1a1a24;
+            color: #fff;
+            font-size: 14px;
+            margin: 5px 0;
+            box-sizing: border-box;
+        }
+
+        input:focus { border-color: var(--neon-gold); outline: none; }
+
+        button {
+            background: linear-gradient(135deg, var(--neon-gold), #fb8500);
+            color: #000;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+        }
+
+        button:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(255,183,3,0.4); }
+
+        button.btn-danger { background: var(--danger); color: white; }
+        button.btn-success { background: var(--success); color: white; }
+        button.btn-action { background: #3a3a4a; color: white; padding: 6px 12px; font-size: 12px; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #2d2d37;
+        }
+
+        th { background-color: #1a1a24; color: var(--neon-gold); }
+
+        .log-box {
+            background-color: #050507;
+            border: 1px solid #222;
+            padding: 10px;
+            border-radius: 6px;
+            height: 250px;
+            overflow-y: auto;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            color: #52b788;
+        }
+
+        .log-item { margin-bottom: 6px; border-bottom: 1px dashed #111; padding-bottom: 4px; }
+        .banned-row { opacity: 0.4; text-decoration: line-through; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- LOGIN PANEL -->
+    <div id="login-panel" class="card">
+        <h2>🔒 Admin Verification</h2>
+        <p>Masukkan kunci otentikasi rahasia Anda</p>
+        <input type="password" id="admin-pass" placeholder="Password Admin" style="width:100%"><br><br>
+        <button id="btn-login" style="width:100%">MASUK KE CORE SYSTEM</button>
+    </div>
+
+    <!-- MAIN DASHBOARD PANEL -->
+    <div id="main-panel" style="display: none;">
+        <h1>👑 GLOBAL CONTROL CENTER</h1>
+        <hr style="border: 1px solid #2d2d37; margin-bottom: 25px;">
+
+        <div class="grid-layout">
+            <!-- SISI KIRI: MANAGEMENT PLAYER & WD -->
+            <div>
+                <!-- ADJUST BALANCE -->
+                <div class="card">
+                    <h3>💰 Manipulasi Finansial Player</h3>
+                    <div style="display:flex; gap:10px; flex-wrap: wrap;">
+                        <input type="text" id="target-user" placeholder="Nama Akun Player">
+                        <select id="adj-type">
+                            <option value="deposit">Tambah Saldo (Deposit)</option>
+                            <option value="withdraw">Potong Saldo (Tarik)</option>
+                        </select>
+                        <input type="number" id="adj-amount" placeholder="Jumlah DL" style="width: 100px;">
+                        <button id="btn-apply-adj">Eksekusi Perubahan</button>
+                    </div>
+                </div>
+
+                <!-- TABLE DAFTAR USER -->
+                <div class="card">
+                    <h3>👥 Data Enkripsi Pengguna</h3>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Username Player</th>
+                                    <th>Total Saldo</th>
+                                    <th>Tindakan Otoritas</th>
+                                </tr>
+                            </thead>
+                            <tbody id="user-table-body">
+                                <!-- Data diisi via Socket -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SISI KANAN: ANTRIAN WD & SERVER LOGS -->
+            <div>
+                <!-- ANTRIAN WITHDRAW -->
+                <div class="card">
+                    <h3>📥 Antrian Penarikan DL</h3>
+                    <div id="wd-queue-container">
+                        <!-- List WD diisi via Socket -->
+                    </div>
+                </div>
+
+                <!-- LIVE SERVER LOGS -->
+                <div class="card">
+                    <h3>📺 Live Activity Stream</h3>
+                    <div class="log-box" id="admin-logs-box">
+                        <!-- Log Sistem Berjalan -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const socket = io();
+
+    const loginPanel = document.getElementById('login-panel');
+    const mainPanel = document.getElementById('main-panel');
+    const adminPassInput = document.getElementById('admin-pass');
+    const btnLogin = document.getElementById('btn-login');
+
+    btnLogin.onclick = () => {
+        socket.emit('adminLogin', adminPassInput.value);
+    };
+
+    socket.on('adminLoginSuccess', () => {
+        loginPanel.style.display = 'none';
+        mainPanel.style.display = 'block';
+    });
+
+    socket.on('adminLoginFailed', (msg) => {
+        alert(msg);
+    });
+
+    // Handle aksi ubah saldo oleh admin
+    document.getElementById('btn-apply-adj').onclick = () => {
+        const targetUser = document.getElementById('target-user').value.trim();
+        const type = document.getElementById('adj-type').value;
+        const amount = parseInt(document.getElementById('adj-amount').value);
+
+        if(!targetUser || isNaN(amount) || amount <= 0) return alert('Data input salah!');
+        
+        socket.emit('adminAdjustBalance', { targetUser, type, amount });
+        document.getElementById('target-user').value = '';
+        document.getElementById('adj-amount').value = '';
+    };
+
+    // Fungsi trigger ban dari tabel
+    function toggleBan(user) {
+        if(confirm(`Apakah Anda yakin ingin mengubah status BAN untuk akun: ${user}?`)) {
+            socket.emit('adminToggleBanned', user);
+        }
+    }
+
+    // Fungsi selesaikan antrian WD
+    function clearWd(index) {
+        socket.emit('adminClearWithdrawRow', index);
+    }
+
+    // Pembaruan Real-Time dari Server
+    socket.on('adminFullUpdate', (data) => {
+        // 1. Update tabel user
+        const tbody = document.getElementById('user-table-body');
+        tbody.innerHTML = '';
+        data.users.forEach(u => {
+            const tr = document.createElement('tr');
+            if(u.isBanned) tr.className = 'banned-row';
+
+            tr.innerHTML = `
+                <td style="font-weight:bold; color:${u.isBanned ? '#ff4d4d' : '#fff'}">${u.username} ${u.isBanned ? '[BANNED]' : ''}</td>
+                <td style="color:var(--neon-gold); font-weight:bold;">${u.balance} DL</td>
+                <td>
+                    <button class="btn-action ${u.isBanned ? 'btn-success' : 'btn-danger'}" onclick="toggleBan('${u.username}')">
+                        ${u.isBanned ? '🫱 Unban' : '🚫 Ban Akun'}
+                    </button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        // 2. Update antrian withdrawal
+        const wdContainer = document.getElementById('wd-queue-container');
+        if(data.withdrawQueue.length === 0) {
+            wdContainer.innerHTML = '<p style="color:#777; font-style:italic;">Tidak ada antrian WD aktif.</p>';
+        } else {
+            wdContainer.innerHTML = '';
+            data.withdrawQueue.forEach((row, idx) => {
+                const div = document.createElement('div');
+                div.style = 'background:#1a1a24; padding:12px; border-radius:6px; margin-bottom:10px; border-left:4px solid var(--neon-gold);';
+                div.innerHTML = `
+                    <p style="margin:0 0 6px 0;">👤 <b>${row.username}</b></p>
+                    <p style="margin:0 0 8px 0; color:var(--neon-gold);">💰 Jumlah: <b>${row.amount} DL</b> | 🌐 World: <b>${row.worldName}</b></p>
+                    <button class="btn-success" style="padding:4px 10px; font-size:12px;" onclick="clearWd(${idx})">✓ Selesai Diproses</button>
+                `;
+                wdContainer.appendChild(div);
+            });
+        }
+
+        // 3. Update Kotak Live Log Aktivitas
+        const logBox = document.getElementById('admin-logs-box');
+        logBox.innerHTML = '';
+        data.adminLogs.forEach(log => {
+            const d = document.createElement('div');
+            d.className = 'log-item';
+            d.innerText = log;
+            logBox.appendChild(d);
+        });
+    });
+</script>
+</body>
+</html>
